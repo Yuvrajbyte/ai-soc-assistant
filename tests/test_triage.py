@@ -97,6 +97,19 @@ def test_triage_alert_raises_on_unknown_alert_type():
     with pytest.raises(ValueError):
         triage_alert("unknown_attack_type", "some alert string")
 
+def test_knowledge_base_has_dir_bruteforce_type():
+    kb = load_knowledge_base()
+    assert "dir_bruteforce" in kb
+
+
+@patch("src.llm.triage.call_llm")
+def test_triage_alert_returns_correct_technique_for_dir_bruteforce(mock_call_llm):
+    mock_call_llm.return_value = "A fake directory brute-force summary."
+
+    result = triage_alert("dir_bruteforce", "4 unique paths probed")
+
+    assert result.technique_id == "T1595.003"
+    assert result.technique_name == "Active Scanning: Wordlist Scanning"
 
 @patch("src.llm.triage.call_llm")
 def test_triage_alert_does_not_call_llm_for_unknown_type(mock_call_llm):
