@@ -13,6 +13,7 @@ Most "AI + cybersecurity" student projects train a classifier on an outdated pub
 - Documents what didn't work as carefully as what did (see "What I learned" below)
 - Is designed to keep growing: more attack types, a dashboard, and prompt-injection testing are planned next
 
+All attacks in this project were performed against infrastructure I personally own and control, fully isolated from any network beyond the lab itself
 ## Architecture
 
 ```
