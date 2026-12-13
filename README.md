@@ -149,6 +149,12 @@ pytest -v
 - **Docker stdout/stderr redirection order matters.** `2>&1 > file` and `> file 2>&1` look similar but behave completely differently, shell redirections apply left to right as a sequence of instructions, not as a final declared state. Cost two failed attempts at capturing Juice Shop's error-level logs before being caught.
 - **Modern single-page web apps break naive brute-force tooling.** Juice Shop's Angular router returns HTTP 200 for any unmatched path, so `gobuster`'s default 404-based filtering treated every path as "found." Filtering by response length instead was the fix, a genuinely useful, general lesson about scanning JS-framework apps.
 
+**No source IP in this log format.** Unlike the SSH and port-scan
+detectors, `dir_bruteforce.py` cannot group probes by attacker IP,
+since Juice Shop's default logging only records the attempted path,
+not the requester. This means the detector operates on the whole
+traffic stream rather than per-source, a real limitation inherited
+from the log source rather than the detection design.
 ## Roadmap
 
 - [x] Rule-based SSH brute-force detection, with correlation
@@ -166,3 +172,4 @@ pytest -v
 ## Tech stack
 
 Python, pandas, scikit-learn, pytest, Ollama (Llama 3.2), Streamlit (planned), VirtualBox, Kali Linux, Ubuntu Server 24.04, Docker, Hydra, nmap, gobuster, OWASP Juice Shop
+

@@ -32,5 +32,22 @@
       "Monitor the source IP for follow-up activity, which often indicates scanning was reconnaissance for a targeted attack",
       "Consider blocking the source IP if scanning is clearly hostile and not expected traffic"
     ]
-  }
+  },
+  "dir_bruteforce": {
+  "technique_id": "T1595.003",
+  "technique_name": "Active Scanning: Wordlist Scanning",
+  "tactic": "Reconnaissance",
+  "description": "Adversaries use automated tools with wordlists of common directory and file names to discover hidden or unlinked web application endpoints, APIs, and administrative interfaces that may not be intended for public access.",
+  "common_indicators": [
+    "Many different URL paths probed in rapid succession",
+    "Requests to paths with no corresponding link anywhere on the site",
+    "A single client probing paths faster than a human could type them"
+  ],
+  "recommended_response": [
+    "Review what endpoints were actually discovered (API routes, admin panels, etc.) and confirm none should be restricted or removed",
+    "Rate-limit or block clients making abnormally rapid sequential requests",
+    "Ensure sensitive endpoints require authentication rather than relying on obscurity",
+    "Consider a Web Application Firewall (WAF) rule to detect wordlist-style scanning patterns"
+  ]
+}
 }
