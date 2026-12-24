@@ -49,6 +49,8 @@ Kali (attacker)
           [ next: Streamlit dashboard, prompt-injection testing ]
 ```
 
+![Architecture diagram](doc/images/architecture.png)
+
 ## Lab setup
 
 - **Attacker:** Kali Linux (VirtualBox)
