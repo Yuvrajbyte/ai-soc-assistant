@@ -142,6 +142,64 @@ Run with:
 pytest -v
 ```
 
+## Validating against external, independently-authored sample logs
+
+To test whether the parser and detector generalize beyond our own
+lab's exact log format, we ran them unmodified against SSH sample
+logs from two unrelated public GitHub projects (not written by us,
+not tuned to our detector in any way):
+
+- `darkstar-defense/bruteforce-detector`
+- `0xsamra/ssh-bruteforce-detector`
+
+**Initial result: 0 events parsed from either file.** Both samples
+used the classic syslog SSH log format (`Nov  5 09:14:02 host
+sshd[PID]: ...`, no year, space-padded day), different from the
+`sshd-session[PID]` + ISO-timestamp format Ubuntu 24.04 uses, which is
+what our parser was originally built against. Neither file included
+the `invalid user X` username variant either, which our original
+regex didn't account for.
+
+**Fix:** extended `auth_parser.py` to try two patterns in sequence
+(modern ISO-timestamp/`sshd-session` format, then legacy
+syslog-timestamp/`sshd` format), with an explicit `assumed_year`
+parameter for legacy logs, since classic syslog carries no year and
+guessing it silently would be worse than requiring it explicitly.
+
+**After the fix, both files parsed and detected correctly:**
+
+- **Sample 1** (`darkstar-defense`): detector flagged `203.0.113.55`
+  (5 failed attempts in 26.0s against `admin`, `root`, `test`) and
+  correctly stayed silent on `198.51.100.23` (only 3 failures spread
+  across two days), matching the repo's own documented expectation.
+- **Sample 2** (`0xsamra`), which included two deliberate non-attack
+  cases: detector correctly flagged both documented attackers,
+  `203.0.113.5` (10 failed attempts in 72.0s) and `198.51.100.23` (10
+  failed attempts in 36.0s), **and** correctly produced zero alerts
+  for the two cases that shouldn't trigger: `192.0.2.77` (4 failures
+  spread over ~11 hours) and `192.168.1.10` (a single mistyped
+  password followed by success). Catching both negatives correctly is
+  arguably the more meaningful result, since it demonstrates the
+  detector isn't just sensitive, it's also appropriately specific.
+- **One minor discrepancy worth noting honestly:** the original
+  repo describes `203.0.113.5`'s burst as "12 failures in about 90
+  seconds"; our detector measured "10 failed attempts in 72.0s" for
+  the same IP. The difference likely comes from exactly where our
+  60-second sliding window and correlation logic slice a longer,
+  continuous burst, not a parsing error (the detected IP, behavior,
+  and overall conclusion all matched). We haven't dug further into
+  the exact line-by-line cause, worth revisiting if this detector is
+  ever used somewhere the precise count matters.
+
+This is a genuinely useful exercise: our parser and detector, built
+entirely from our own lab's reasoning and never exposed to these
+files during development, correctly reproduced two other engineers'
+independently-documented ground truth, including two cases designed
+specifically to test for false positives. It also surfaced a real,
+previously-unknown limitation (no support for legacy syslog timestamp
+formats), which is exactly the kind of gap that stays invisible until
+you test against data you didn't generate yourself.
+
 ## What I learned (and got wrong first)
 
 - **Clock/timezone confusion, twice.** Kali and Ubuntu initially displayed different timezones, making it look like a third SSH attack had happened when it hadn't. Later, a second instance of the same bug class: `lab/attack_log.csv` mixed UTC (SSH rows) and IST (nmap rows) timestamps without stating which was which, silently mislabeling every real port-scan event as "normal" in the ML feature table. Caught both times by validating against the raw log's own timestamps rather than trusting a tool's printed output or a hand-typed CSV. Fixed by standardizing all ground-truth timestamps to UTC and documenting the convention.

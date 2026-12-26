@@ -74,3 +74,23 @@ def test_ignores_pam_max_retries_line():
 def test_ignores_blank_line():
     assert parse_line("") is None
     assert parse_line("\n") is None
+
+def test_parses_legacy_syslog_format():
+    line = "Nov  5 09:14:02 webserver01 sshd[3321]: Failed password for admin from 203.0.113.55 port 51000 ssh2"
+    result = parse_line(line, assumed_year=2026)
+
+    assert result is not None
+    assert result.outcome == "Failed"
+    assert result.username == "admin"
+    assert result.source_ip == "203.0.113.55"
+    assert result.timestamp.year == 2026
+    assert result.timestamp.month == 11
+    assert result.timestamp.day == 5
+
+
+def test_parses_legacy_format_invalid_user_variant():
+    line = "Nov  5 09:14:15 webserver01 sshd[3323]: Failed password for invalid user root from 203.0.113.55 port 51002 ssh2"
+    result = parse_line(line, assumed_year=2026)
+
+    assert result is not None
+    assert result.username == "root"
