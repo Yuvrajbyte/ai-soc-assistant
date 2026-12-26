@@ -1,3 +1,3 @@
 ubuntu-victim
-    labuser - football
+    labuser - labuser
 new pass - jugni ji
