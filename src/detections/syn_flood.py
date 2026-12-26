@@ -105,14 +105,19 @@ def detect_syn_volume(
 def detect_incomplete_handshakes(
     events: list[PacketEvent],
     timeout_seconds: float = 3.0,
+    min_count: int = 5,
+    window_seconds: int = 10,
 ) -> list[IncompleteHandshakeAlert]:
     """
-    Flag SYN packets that never receive a matching SYN-ACK (or any
-    reply at all) from the destination within `timeout_seconds`.
+    Flag source IPs responsible for >= `min_count` incomplete
+    handshakes (SYNs with no matching reply within `timeout_seconds`)
+    within any `window_seconds` sliding window.
 
-    We match a SYN to its reply by (src_ip, dst_ip, src_port) acting as
-    the connection's identity, since the reply swaps src/dst but keeps
-    the same port pairing.
+    A single unanswered SYN can happen on legitimate networks from
+    ordinary packet loss or a client giving up early, so we require a
+    minimum volume before alerting, the same principle every other
+    detector in this project uses, rather than treating any one
+    incomplete handshake as inherently suspicious.
     """
     events_sorted = sorted(events, key=lambda e: e.timestamp)
 
@@ -121,10 +126,9 @@ def detect_incomplete_handshakes(
         if e.has_flag("SYN") and not e.has_flag("ACK")
     ]
 
-    alerts = []
+    # First, find every individual incomplete handshake (same logic as before).
+    incomplete: list[PacketEvent] = []
     for syn in syn_packets:
-        # Look for any reply from dst_ip back to src_ip on this port,
-        # arriving after the SYN and within the timeout window.
         replied = any(
             e.src_ip == syn.dst_ip
             and e.dst_ip == syn.src_ip
@@ -132,19 +136,38 @@ def detect_incomplete_handshakes(
             and syn.timestamp < e.timestamp <= syn.timestamp + timedelta(seconds=timeout_seconds)
             for e in events_sorted
         )
-
         if not replied:
-            alerts.append(
-                IncompleteHandshakeAlert(
-                    source_ip=syn.src_ip,
-                    dest_ip=syn.dst_ip,
-                    source_port=syn.src_port,
-                    syn_time=syn.timestamp,
+            incomplete.append(syn)
+
+    # Then apply the same sliding-window threshold pattern used by the
+    # other detectors: only alert once a source IP crosses min_count
+    # incomplete handshakes within window_seconds.
+    by_ip: dict[str, list[PacketEvent]] = defaultdict(list)
+    for syn in incomplete:
+        by_ip[syn.src_ip].append(syn)
+
+    alerts = []
+    for ip, ip_syns in by_ip.items():
+        ip_syns.sort(key=lambda e: e.timestamp)
+        window: deque[PacketEvent] = deque()
+
+        for syn in ip_syns:
+            window.append(syn)
+            while (syn.timestamp - window[0].timestamp).total_seconds() > window_seconds:
+                window.popleft()
+
+            if len(window) >= min_count:
+                alerts.append(
+                    IncompleteHandshakeAlert(
+                        source_ip=ip,
+                        dest_ip=syn.dst_ip,
+                        source_port=syn.src_port,
+                        syn_time=syn.timestamp,
+                    )
                 )
-            )
+                window.clear()
 
     return alerts
-
 
 if __name__ == "__main__":
     import sys
