@@ -101,6 +101,40 @@ def detect_syn_volume(
 
     return alerts
 
+def correlate_syn_alerts(
+    alerts: list[SynVolumeAlert],
+    merge_gap_seconds: int = 30,
+) -> list[SynVolumeAlert]:
+    """Merge nearby raw SYN-volume alerts from the same IP into fewer incidents."""
+    if not alerts:
+        return []
+
+    by_ip: dict[str, list[SynVolumeAlert]] = defaultdict(list)
+    for alert in alerts:
+        by_ip[alert.source_ip].append(alert)
+
+    merged_alerts = []
+    for ip, ip_alerts in by_ip.items():
+        ip_alerts.sort(key=lambda a: a.start_time)
+        current = ip_alerts[0]
+
+        for next_alert in ip_alerts[1:]:
+            gap = (next_alert.start_time - current.end_time).total_seconds()
+            if gap <= merge_gap_seconds:
+                current = SynVolumeAlert(
+                    source_ip=ip,
+                    start_time=current.start_time,
+                    end_time=next_alert.end_time,
+                    syn_count=current.syn_count + next_alert.syn_count,
+                )
+            else:
+                merged_alerts.append(current)
+                current = next_alert
+
+        merged_alerts.append(current)
+
+    return merged_alerts
+
 
 def detect_incomplete_handshakes(
     events: list[PacketEvent],
@@ -169,6 +203,38 @@ def detect_incomplete_handshakes(
 
     return alerts
 
+def correlate_handshake_alerts(
+    alerts: list[IncompleteHandshakeAlert],
+    merge_gap_seconds: int = 30,
+) -> list[IncompleteHandshakeAlert]:
+    """Merge nearby raw incomplete-handshake alerts from the same IP into fewer incidents."""
+    if not alerts:
+        return []
+
+    by_ip: dict[str, list[IncompleteHandshakeAlert]] = defaultdict(list)
+    for alert in alerts:
+        by_ip[alert.source_ip].append(alert)
+
+    merged_alerts = []
+    for ip, ip_alerts in by_ip.items():
+        ip_alerts.sort(key=lambda a: a.syn_time)
+        current = ip_alerts[0]
+        count = 1
+
+        for next_alert in ip_alerts[1:]:
+            gap = (next_alert.syn_time - current.syn_time).total_seconds()
+            if gap <= merge_gap_seconds:
+                count += 1
+                current = next_alert  # keep latest syn_time as the incident's "most recent" marker
+            else:
+                merged_alerts.append(current)
+                current = next_alert
+                count = 1
+
+        merged_alerts.append(current)
+
+    return merged_alerts
+
 if __name__ == "__main__":
     import sys
 
@@ -177,15 +243,20 @@ if __name__ == "__main__":
     log_path = sys.argv[1] if len(sys.argv) > 1 else "data/raw/capture.csv"
     events = parse_log_file(log_path)
 
-    syn_alerts = detect_syn_volume(events)
-    handshake_alerts = detect_incomplete_handshakes(events)
+    raw_syn_alerts = detect_syn_volume(events)
+    syn_incidents = correlate_syn_alerts(raw_syn_alerts)
+
+    raw_handshake_alerts = detect_incomplete_handshakes(events)
+    handshake_incidents = correlate_handshake_alerts(raw_handshake_alerts)
 
     print(f"Parsed {len(events)} TCP events\n")
 
-    print(f"SYN volume alerts: {len(syn_alerts)}")
-    for alert in syn_alerts:
-        print(alert)
+    print(f"Raw SYN volume alerts: {len(raw_syn_alerts)}")
+    print(f"Correlated SYN volume incidents: {len(syn_incidents)}")
+    for incident in syn_incidents:
+        print(incident)
 
-    print(f"\nIncomplete handshake alerts: {len(handshake_alerts)}")
-    for alert in handshake_alerts:
-        print(alert)
+    print(f"\nRaw incomplete handshake alerts: {len(raw_handshake_alerts)}")
+    print(f"Correlated incomplete handshake incidents: {len(handshake_incidents)}")
+    for incident in handshake_incidents:
+        print(incident)

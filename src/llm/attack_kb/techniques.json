@@ -49,5 +49,39 @@
     "Ensure sensitive endpoints require authentication rather than relying on obscurity",
     "Consider a Web Application Firewall (WAF) rule to detect wordlist-style scanning patterns"
   ]
+  },
+  "syn_volume": {
+  "technique_id": "T1498.001",
+  "technique_name": "Network Denial of Service: Direct Network Flood",
+  "tactic": "Impact",
+  "description": "Adversaries send a high volume of TCP connection requests (SYN packets) to a target service in a short period, attempting to exhaust connection resources or disrupt service availability.",
+  "common_indicators": [
+    "Many SYN packets from one source IP within a short time window",
+    "Repeated reconnection attempts, often following disconnects or rate-limiting from the target",
+    "SYN volume disproportionate to any completed application-level activity"
+  ],
+  "recommended_response": [
+    "Confirm whether the connections are completing at the application layer or only at the TCP layer",
+    "Rate-limit or block the source IP at the firewall if volume is abnormal",
+    "Check for SYN cookies or similar OS-level protections being enabled",
+    "Correlate with application logs (e.g. auth.log) to see whether this is reconnection behavior from a known brute-force tool"
+  ]
+},
+"incomplete_handshake": {
+  "technique_id": "T1498.001",
+  "technique_name": "Network Denial of Service: Direct Network Flood",
+  "tactic": "Impact",
+  "description": "Adversaries send TCP SYN packets, often from spoofed or unreachable source addresses, without completing the three-way handshake, attempting to exhaust the target's connection queue (a classic SYN flood).",
+  "common_indicators": [
+    "SYN packets with no matching SYN-ACK or ACK reply within a timeout",
+    "Source IP addresses that do not correspond to any real, reachable host",
+    "A high ratio of incomplete to completed handshakes from one source"
+  ],
+  "recommended_response": [
+    "Verify the source IP is reachable at all (an unreachable/spoofed source strongly suggests a SYN flood rather than a misconfigured client)",
+    "Enable SYN cookies or increase the backlog queue size if not already configured",
+    "Rate-limit or drop traffic from the source at the firewall or upstream router",
+    "Monitor for a shift to a different attack vector once this one is mitigated, flooding is sometimes a precursor or distraction"
+  ]
 }
 }

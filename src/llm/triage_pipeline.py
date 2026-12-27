@@ -10,6 +10,11 @@ from src.parsers.ufw_parser import parse_log_file as parse_ufw_log
 from src.detections.port_scan import detect_port_scan, correlate_scan_alerts
 from src.parsers.juiceshop_parser import parse_log_file as parse_juiceshop_log
 from src.detections.dir_bruteforce import detect_dir_bruteforce, correlate_dir_alerts
+from src.parsers.pcap_parser import parse_log_file as parse_pcap_log
+from src.detections.syn_flood import (
+    detect_syn_volume, correlate_syn_alerts,
+    detect_incomplete_handshakes, correlate_handshake_alerts,
+)
 
 
 if __name__ == "__main__":
@@ -63,6 +68,36 @@ if __name__ == "__main__":
         print()
 
         result = triage_alert("dir_bruteforce", str(incident))
+        print(f"MITRE ATT&CK: {result.technique_id} - {result.technique_name}")
+        print(f"Summary: {result.summary}")
+        print("Next steps:")
+        for step in result.recommended_response:
+            print(f"  - {step}")
+        print()
+
+    events = parse_pcap_log("data/raw/capture_synflood.csv")
+    raw_syn_alerts = detect_syn_volume(events)
+    syn_incidents = correlate_syn_alerts(raw_syn_alerts)
+    raw_handshake_alerts = detect_incomplete_handshakes(events)
+    handshake_incidents = correlate_handshake_alerts(raw_handshake_alerts)
+
+    print(f"\nFound {len(syn_incidents)} SYN volume incident(s) (from {len(raw_syn_alerts)} raw alerts)\n")
+    for i, incident in enumerate(syn_incidents, 1):
+        print(f"--- SYN Volume Incident {i} ---")
+        print(str(incident))
+        result = triage_alert("syn_volume", str(incident))
+        print(f"MITRE ATT&CK: {result.technique_id} - {result.technique_name}")
+        print(f"Summary: {result.summary}")
+        print("Next steps:")
+        for step in result.recommended_response:
+            print(f"  - {step}")
+        print()
+
+    print(f"Found {len(handshake_incidents)} incomplete handshake incident(s) (from {len(raw_handshake_alerts)} raw alerts)\n")
+    for i, incident in enumerate(handshake_incidents, 1):
+        print(f"--- Incomplete Handshake Incident {i} ---")
+        print(str(incident))
+        result = triage_alert("incomplete_handshake", str(incident))
         print(f"MITRE ATT&CK: {result.technique_id} - {result.technique_name}")
         print(f"Summary: {result.summary}")
         print("Next steps:")

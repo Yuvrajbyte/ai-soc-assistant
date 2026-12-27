@@ -118,3 +118,27 @@ def test_triage_alert_does_not_call_llm_for_unknown_type(mock_call_llm):
         triage_alert("unknown_attack_type", "some alert string")
 
     mock_call_llm.assert_not_called()
+
+def test_knowledge_base_has_syn_volume_type():
+    kb = load_knowledge_base()
+    assert "syn_volume" in kb
+
+
+def test_knowledge_base_has_incomplete_handshake_type():
+    kb = load_knowledge_base()
+    assert "incomplete_handshake" in kb
+
+
+@patch("src.llm.triage.call_llm")
+def test_triage_alert_returns_correct_technique_for_syn_volume(mock_call_llm):
+    mock_call_llm.return_value = "A fake SYN volume summary."
+    result = triage_alert("syn_volume", "48 SYN packets")
+    assert result.technique_id == "T1498.001"
+
+
+@patch("src.llm.triage.call_llm")
+def test_triage_alert_returns_correct_technique_for_incomplete_handshake(mock_call_llm):
+    mock_call_llm.return_value = "A fake handshake summary."
+    result = triage_alert("incomplete_handshake", "no reply within timeout")
+    assert result.technique_id == "T1498.001"
+
