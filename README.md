@@ -150,6 +150,11 @@ Next steps:
   - Consider enforcing key-based SSH authentication instead of passwords
   - Review whether fail2ban or similar intrusion-prevention tooling is active
 ```
+### 7. Streamlit dashboard
+
+A browsable interface (`dashboard/app.py`) over all four pipelines' correlated incidents: summary metrics, a bar chart of incident volume per pipeline, filtering and sorting, and on-demand LLM triage per incident (deliberately not run automatically for every incident on page load, since real Ollama calls are slow enough that triaging all incidents eagerly would make the dashboard noticeably sluggish to even open).
+
+Data loading is cached (`@st.cache_data`) so filtering and sorting don't re-parse the underlying log files on every interaction, only triage calls hit the LLM, and only when explicitly requested.
 
 ## Validating against external, independently-authored sample logs
 
@@ -211,8 +216,8 @@ pytest -v
 - [x] Supervised ML baseline (Random Forest), three-way comparison
 - [x] LLM-based alert triage: plain-English summaries + deterministic MITRE ATT&CK mapping, across all three log-based pipelines
 - [x] Validated against external, independently-authored sample logs
-- [ ] LLM triage integration for the packet-level (tshark) pipeline
-- [ ] Streamlit dashboard for browsing incidents across all four pipelines
+- [x] Streamlit dashboard for browsing incidents across all four pipelines
+- [x] LLM triage integration for the packet-level (tshark) pipeline
 - [ ] Prompt-injection testing against the LLM triage layer (can a malicious log line hijack the summarizer?)
 - [ ] GitHub Actions CI to run the test suite automatically on every push
 - [ ] Index connections by (IP, port) in `detect_incomplete_handshakes` to scale beyond small captures
