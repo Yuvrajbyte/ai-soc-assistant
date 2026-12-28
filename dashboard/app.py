@@ -19,12 +19,6 @@ import streamlit as st
 import pandas as pd
 
 from src.parsers.auth_parser import parse_log_file as parse_auth_log
-# ... rest of your imports unchanged
-
-import streamlit as st
-import pandas as pd
-
-from src.parsers.auth_parser import parse_log_file as parse_auth_log
 from src.detections.ssh_bruteforce import detect_bruteforce, correlate_alerts
 
 from src.parsers.ufw_parser import parse_log_file as parse_ufw_log
@@ -118,13 +112,29 @@ def load_all_incidents():
 st.title("AI SOC Assistant")
 st.caption("Real attack data from a self-hosted, isolated VM lab. Four detection pipelines, correlated incidents, on-demand LLM triage.")
 
+ATTACK_TYPE_MAP = {
+    "SSH Brute Force": "SSH Brute Force",
+    "Port Scan": "Port Scan",
+    "Directory Brute Force": "Directory Brute Force",
+    "Packet-Level (SYN Volume)": "Packet-Level",
+    "Packet-Level (Incomplete Handshake)": "Packet-Level",
+}
+
 df = load_all_incidents()
 
 # --- Summary metrics ---
+df["attack_type"] = df["pipeline"].map(ATTACK_TYPE_MAP)
+
 col1, col2, col3 = st.columns(3)
 col1.metric("Total incidents", len(df))
-col2.metric("Pipelines", df["pipeline"].nunique())
-col3.metric("Unique sources", df["source"].nunique())
+col2.metric("Attack types detected", df["attack_type"].nunique())
+col3.metric("Unique sources", df[df["source"] != "(no source IP in this log format)"]["source"].nunique())
+
+# --- Chart: incidents per pipeline ---
+st.subheader("Incidents by pipeline")
+chart_data = df["pipeline"].value_counts().reset_index()
+chart_data.columns = ["pipeline", "count"]
+st.bar_chart(chart_data.set_index("pipeline"))
 
 st.divider()
 
@@ -134,7 +144,17 @@ pipeline_filter = st.multiselect(
     options=sorted(df["pipeline"].unique()),
     default=sorted(df["pipeline"].unique()),
 )
-filtered_df = df[df["pipeline"].isin(pipeline_filter)].sort_values("start_time")
+sort_option = st.radio(
+    "Sort incidents by",
+    options=["Most recent first", "Oldest first"],
+    horizontal=True,
+)
+
+filtered_df = df[df["pipeline"].isin(pipeline_filter)]
+filtered_df = filtered_df.sort_values(
+    "start_time",
+    ascending=(sort_option == "Oldest first"),
+)
 
 # --- Incident table ---
 st.subheader(f"Incidents ({len(filtered_df)})")
