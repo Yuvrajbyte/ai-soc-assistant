@@ -150,6 +150,23 @@ Next steps:
   - Consider enforcing key-based SSH authentication instead of passwords
   - Review whether fail2ban or similar intrusion-prevention tooling is active
 ```
+
+### Model comparison: Llama 3.2 vs Qwen2.5
+
+After observing Llama 3.2 (3B) consistently ignoring formatting
+instructions (adding unrequested preambles like "Here is a summary...",
+or small unrequested embellishments), we tested Qwen2.5 (3B) as a
+same-size alternative served through the same local Ollama setup.
+
+Across the same set of real incidents, Qwen2.5 produced zero
+meta-preambles and no observed fabricated details, a clear
+improvement in instruction-following at the same parameter count and
+cost. This is now the default model
+(`src/llm/triage.py: MODEL_NAME = "qwen2.5:3b"`), with Llama 3.2
+findings retained above as a documented comparison rather than
+deleted, since the instruction-following gap is itself a useful,
+general finding about small local models.
+
 ### 7. Streamlit dashboard
 
 A browsable interface (`dashboard/app.py`) over all four pipelines' correlated incidents: summary metrics, a bar chart of incident volume per pipeline, filtering and sorting, and on-demand LLM triage per incident (deliberately not run automatically for every incident on page load, since real Ollama calls are slow enough that triaging all incidents eagerly would make the dashboard noticeably sluggish to even open).

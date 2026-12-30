@@ -16,8 +16,7 @@ from dataclasses import dataclass
 import requests
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL_NAME = "llama3.2"
-
+MODEL_NAME = "qwen2.5:3b"
 
 def load_knowledge_base(path: str = "src/llm/attack_kb/techniques.json") -> dict:
     with open(path, "r", encoding="utf-8") as f:
